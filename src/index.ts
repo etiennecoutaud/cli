@@ -74,6 +74,10 @@ program
     'Execute SSH commands without automatic wrapper (skip shell initialization)'
   )
   .option('--workspace <path>', 'Specify a different workspace path')
+  .option(
+    '--no-backup',
+    'Disable automatic workspace backup before executing actions'
+  )
   .hook('preAction', (cmd) => {
     // Logger.debug('Pre-action hook', cmd);
     const TWENTY_MINUTES = 20 * 60 * 1000;

@@ -31,6 +31,7 @@ import { credentialsService } from '../utils/credentials';
 import { getDirectoryMd5Hash } from '../utils/files';
 import Logger, { getTerminalWidth } from '../utils/logger';
 import { isLooping } from '../utils/loopDetection';
+import { backupDirectory, BACKUP_DIRECTORY_SUFFIX } from '../utils/backup';
 import {
   AgentConfig,
   FunctionAction,
@@ -56,6 +57,7 @@ interface QueryOptions {
   remoteExecPassword?: string;
   remoteExecType?: string;
   rawSsh?: boolean;
+  backup?: boolean;
 }
 
 const logger = new Logger();
@@ -90,8 +92,25 @@ const initializeAgentConfig = async (
 
 const executeActions = async (
   actions: FunctionAction[],
-  agentManager: AgentManager
+  agentManager: AgentManager,
+  enableBackup: boolean = true
 ): Promise<FunctionExecutionResult[]> => {
+  // Create backup before executing actions if enabled
+  if (enableBackup) {
+    try {
+      await backupDirectory({
+        sourceDirectory: agentManager.workspace,
+        backupDirectory: agentManager.workspace,
+        backupDirectorySuffix: BACKUP_DIRECTORY_SUFFIX,
+      });
+    } catch (error) {
+      Logger.warn(
+        'Backup creation skipped or failed:',
+        (error as Error).message
+      );
+    }
+  }
+
   const results: FunctionExecutionResult[] = [];
   for (const action of actions) {
     Logger.debug('Action:', action);
@@ -329,7 +348,11 @@ export const queryCommand = async (
 
       // If there are normal actions to execute, process them and submit their outputs to the backend.
       // Then, parse the engine's response for the next set of actions and continue the loop.
-      const toolOutputs = await executeActions(actions, agentManager);
+      const toolOutputs = await executeActions(
+        actions,
+        agentManager,
+        options.backup ?? true
+      );
       logger.start('Reviewing the job');
       const submitResponse = await submitToolOutputs(
         agentManager.agentConfig.id,
